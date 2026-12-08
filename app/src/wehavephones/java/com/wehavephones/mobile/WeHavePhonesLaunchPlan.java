@@ -55,8 +55,15 @@ public final class WeHavePhonesLaunchPlan {
         // The bootstrapper forwards these arguments to its automatic client
         // launch, which otherwise bypasses the runtime profile's bnet.bat.
         String flags = freshInstall && bnetFlags != null ? bnetFlags.trim() : "";
+        // Diagnostic build: keep the console open after the installer exits, so
+        // the real reason (Bad EXE format, missing ntdll, ...) stays readable.
+        String tail = "\r\n"
+                + "echo.\r\n"
+                + "echo ==== Battle.net setup exited with code %errorlevel% ====\r\n"
+                + "echo ==== press any key to close this window ====\r\n"
+                + "pause >NUL\r\n";
         return "@echo off\r\n" + graphics + "\"" + executable + "\""
-                + (flags.isEmpty() ? "" : " " + flags) + "\r\n";
+                + (flags.isEmpty() ? "" : " " + flags) + tail;
     }
 
     /**
