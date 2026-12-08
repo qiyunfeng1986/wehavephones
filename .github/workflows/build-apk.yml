@@ -1,0 +1,47 @@
+name: Build APK
+
+# Builds the modified WeHavePhones debug APK in the cloud so no local
+# JDK/Android SDK/NDK install is needed. The debug build installs as
+# com.wehavephones.dev next to an existing release build.
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Branch or tag to build
+        required: false
+        default: 'cn-x86-client'
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+          fetch-depth: 1
+
+      - name: Bootstrap JDK 17 + Android SDK/NDK
+        run: bash scripts/setup-dev.sh
+
+      - name: Build debug APK
+        run: bash scripts/build-wehavephones.sh
+
+      - name: Collect APK
+        run: |
+          mkdir -p out/apk
+          find app/build/outputs/apk -name '*.apk' -print -exec cp {} out/apk/ \;
+          ls -lh out/apk
+          sha256sum out/apk/*.apk > out/apk/SHA256SUMS || true
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: wehavephones-debug-apk
+          path: out/apk
+          retention-days: 30
