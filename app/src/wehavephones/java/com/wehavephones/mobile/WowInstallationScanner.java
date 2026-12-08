@@ -10,6 +10,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 public final class WowInstallationScanner {
@@ -27,7 +28,7 @@ public final class WowInstallationScanner {
             if (!child.isDirectory() || !isProductDirectoryName(child.getName())) continue;
             String[] names = child.list();
             List<String> fileNames = names != null ? Arrays.asList(names) : Collections.<String>emptyList();
-            String executable = WowFlavor.pickExecutable(fileNames);
+            String executable = preferX86Client(fileNames);
             if (!looksLikeProduct(child, executable)) continue;
             WowProduct product = new WowProduct(child.getName(), child);
             product.setProductCode(BattleNetBuildInfo.readFlavorCode(new File(child, BattleNetBuildInfo.FLAVOR_INFO)));
@@ -85,6 +86,25 @@ public final class WowInstallationScanner {
             if (retail == null && product.getFlavor() == WowFlavor.RETAIL) retail = product;
         }
         return retail != null ? retail : products.get(0);
+    }
+
+    /**
+     * China-region fix: when a product folder ships both the native ARM64 client
+     * and the x86 client, launch the x86 one ({@code Wow.exe} /
+     * {@code WowClassic.exe}). The ARM64 build is refused at login on the China
+     * region, while the x86 build signs in normally. Falls back to the upstream
+     * picker when the folder has no x86 build.
+     */
+    private static String preferX86Client(List<String> fileNames) {
+        String x86 = "";
+        if (fileNames != null) {
+            for (String name : fileNames) {
+                if (!WowFlavor.isGameExecutable(name)) continue;
+                if (name.toLowerCase(Locale.US).contains("-arm64")) continue;
+                if (x86.isEmpty()) x86 = name;
+            }
+        }
+        return x86.isEmpty() ? WowFlavor.pickExecutable(fileNames) : x86;
     }
 
     static boolean isProductDirectoryName(String name) {
